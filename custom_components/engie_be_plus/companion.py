@@ -84,6 +84,7 @@ def latest_rows(response):
             rows.append({"key":hashlib.sha256(identity.encode()).hexdigest()[:20],
                          "name":f"{item.division} {reg.direction} {reg.register_type} meter",
                          "friendly_name":friendly_name(item.division,reg.direction,reg.register_type),
+                         "division":item.division,"direction":reg.direction,"register_type":reg.register_type,
                          "value":reg.index_read,"unit":unit,"date":item.read_date.isoformat(),
                          "origin":item.origin})
     counts={}
