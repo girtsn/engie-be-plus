@@ -1,23 +1,25 @@
 # ENGIE BE Plus
 
-Read-only companion to the official ENGIE Belgium integration for Home Assistant. **Experimental 0.2.0.** Domain: `engie_be_plus`.
+Read-only companion to the official ENGIE Belgium integration. Experimental 0.3.0.
 
 ## Installation
+Keep the official ENGIE Belgium integration enabled. Update ENGIE BE Plus through HACS, restart HA and open ENGIE BE Plus in the sidebar as administrator. Existing 0.2.0 entries need no reconfiguration. New installations: add https://github.com/girtsn/engie-be-plus as a custom Integration repository, install, restart, add ENGIE BE Plus in Devices & services, select existing agreement. No separate login. Legacy standalone 0.1.0 entry must be removed and re-added (only Plus).
 
-Keep the official **ENGIE Belgium** (`engie_be`) integration configured and enabled. In HACS, add `https://github.com/girtsn/engie-be-plus` as a custom Integration repository, install/update to 0.2.0, restart HA, then Settings → Devices & services → Add integration → ENGIE BE Plus. Select the existing official agreement. No password, MFA, token copy or separate session is required. If a standalone 0.1.0 entry was configured, remove **only ENGIE BE Plus** and add it again. The official integration is unchanged.
+Startup is passive: no automatic cloud requests or hourly polling. Select Refresh latest readings to populate sensors and save a local labelled cache. Explicit GET requests still use the shared official client and its timeouts. The previous transient HA unresponsiveness is not diagnosed. Do not retry repeatedly if HA is unresponsive.
 
-This companion uses the official integration's live client and token lifecycle. It creates latest-meter sensors, not duplicate tariff sensors. Read-only historical meter data is available to HA administrators through the WebSocket command `engie_be_plus/meter_history` with inclusive `start_date` and `end_date` (YYYY-MM-DD, maximum 1096 days, no future dates). Records retain origin, date, meter/register identity and parsed numeric values, including official vs manual readings, aliases and incomplete-data counts. Never treat missing data as zero. UI and selected-period JSON export are planned; no write actions are available.
+## Dashboard
+Overview, Meter readings, Meter management and Diagnostics tabs. Managed versioned sidebar; HA theme, shared period selection, inclusive Brussels dates, selected-period JSON export with progress and filename. History distinguishes manual/official origins and reports skipped entries. Meter management previews only; no POST/DELETE. Meter entities grouped under one service device, stable unique IDs.
 
-Compatibility inspected against HA 2026.12.0. The official runtime layout is not a stable public API; if unavailable or changed, the companion fails closed. Source read requests use the official client's existing timeout and token refresh; no MFA calls or parser patches run in HA. The root cause of the earlier HA freeze is unconfirmed. Live read testing is still needed. Report only sanitized status and durations.
+## Ikmenesa integration contract (admin WebSocket)
+- `engie_be_plus/status`: local state, latest cached rows, timings, linked state, writes_enabled.
+- `engie_be_plus/refresh_latest`: explicit live latest GET.
+- `engie_be_plus/meter_history`: inclusive start_date/end_date YYYY-MM-DD, maximum 1096 days, no future dates.
+- `engie_be_plus/compare_recordings`: date and values mapping stable register keys to whole indexes. Returns matching, missing, discrepancy or incomplete status, per-register observed vs expected, recent provider records. Use before and after future legitimate submission; identical manual recording means no duplicate submission. Official-only or conflicting values require reconciliation. No write permission implied.
+- `engie_be_plus/preview`: operation submit/delete, date (today), values mapping. Full active register validation for submission; agreement/date-wide manual deletion preview. No mutation transport.
 
-## Standalone authentication diagnostic (development only)
+Target monthly tasks: Tado cumulative gas reading and ENGIE complete gas plus four electricity registers from confirmed Ikmenesa inspection snapshot. Show existing provider date/value and recent records before and after, block duplicates and mismatches, don't mark complete on HTTP acceptance alone, no blind retries. ENGIE assigns today's date. Tado historical read-back still needs investigation. Ikmenesa retains manual fallback; no new write actions in this release. Official ENGIE tariff sensors are the third comparison source alongside local formulas and pasted portal data. Current prices are not proof of previous-month finalized tariffs; match period, VAT, units and contract before verification.
 
-The earlier isolated diagnostic remains in the repository for investigation, not used by the companion. Use only in a disposable local Python 3.14 environment, and avoid competing with an active ENGIE session. See [development handover](docs/agents/engie.md). Run offline tests with `python -m unittest discover -s tests -v`.
-
-## Intended UI
-
-Follow existing Tadox Heating, House Climate Monitor and SMA Energy Details managed panel conventions; shared period selection, native HA theme, inclusive civil dates, loading/retry/error and no-data states, admin-only private data, versioned assets and selected-period JSON export with progress and integration/period filename. No manual YAML setup. Keep HA Energy dashboard unchanged.
+Compatibility inspected against HA 2026.12.0. Official runtime layout is private API; fail closed if unavailable. Live latest GET verified in 0.2.0; new dashboard and historical calls not live verified. No token copies, independent refresh, MFA or parser patches. Earlier diagnostic retained for development only.
 
 ## Attribution
-
-Uses the official [ENGIE Belgium](https://www.home-assistant.io/integrations/engie_be/) integration and its [aioengiebelgium](https://github.com/DaanVervacke/aioengiebelgium) client (MIT). This is not an official ENGIE product; no affiliation implied.
+Uses the official [ENGIE Belgium](https://www.home-assistant.io/integrations/engie_be/) integration and [aioengiebelgium](https://github.com/DaanVervacke/aioengiebelgium) (MIT). Not an official ENGIE product. UI conventions follow House Climate Monitor and Tadox. See docs/agents/engie.md and issue #1.
