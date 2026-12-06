@@ -5,13 +5,15 @@
     "@girtsn"
   ],
   "config_flow": true,
+  "dependencies": [
+    "engie_be",
+    "websocket_api"
+  ],
   "documentation": "https://github.com/girtsn/engie-be-plus",
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/girtsn/engie-be-plus/issues",
-  "requirements": [
-    "aioengiebelgium>=0.14.0"
-  ],
+  "requirements": [],
   "single_config_entry": true,
-  "version": "0.1.0"
+  "version": "0.2.0"
 }
