@@ -62,6 +62,15 @@ def history_payload(response,start,end):
             "skipped_entries":response.skipped_entries,"records":records,
             "precision":"provider library parsed numeric values"}
 
+def friendly_name(division,direction,register_type):
+    if division=="GAS" and direction=="OFFTAKE" and register_type=="TOTAL_HOURS":
+        return "Gas meter reading"
+    period={"HIGH_LOAD_HOURS":"peak","LOW_LOAD_HOURS":"off-peak"}.get(register_type)
+    action={"OFFTAKE":"consumption","INJECTION":"injection"}.get(direction)
+    if division=="ELECTRICITY" and period and action:
+        return f"Electricity {period} {action} meter"
+    return f"{division} {direction} {register_type} meter"
+
 def latest_rows(response):
     if response.skipped_entries:
         raise ValueError("Incomplete latest records")
@@ -74,6 +83,8 @@ def latest_rows(response):
             identity="|".join((item.ean,reg.register_number,reg.register_type or "",reg.direction or ""))
             rows.append({"key":hashlib.sha256(identity.encode()).hexdigest()[:20],
                          "name":f"{item.division} {reg.direction} {reg.register_type} meter",
+                         "friendly_name":friendly_name(item.division,reg.direction,reg.register_type),
+                         "division":item.division,"direction":reg.direction,"register_type":reg.register_type,
                          "value":reg.index_read,"unit":unit,"date":item.read_date.isoformat(),
                          "origin":item.origin})
     counts={}
