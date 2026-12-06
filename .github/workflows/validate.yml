@@ -18,7 +18,7 @@ jobs:
       - run: python -m diagnostics.probe --help
       - run: python custom_components/engie_be_plus/worker.py < /dev/null
       - run: cmp diagnostics/html_forms.py custom_components/engie_be_plus/html_forms.py
-      - run: grep -q '^MIT License
+      - run: grep -q '^MIT License$' LICENSE && grep -q 'Daan Vervacke' LICENSE
   hassfest:
     runs-on: ubuntu-latest
     steps:
@@ -31,22 +31,5 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          # Bootstrap: default branch has no licence yet and topics require owner UI.
-          # Local MIT licence checked below; restore metadata checks after setup.
-          ignore: brands topics license
- LICENSE && grep -q 'Daan Vervacke' LICENSE
-  hassfest:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: home-assistant/actions/hassfest@master
-  hacs:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: hacs/action@main
-        with:
-          category: integration
-          # Bootstrap: default branch has no licence yet and topics require owner UI.
-          # Local MIT licence checked below; restore metadata checks after setup.
+          # Bootstrap metadata checks until default branch licence and owner topics exist.
           ignore: brands topics license
