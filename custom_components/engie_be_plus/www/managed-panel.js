@@ -1,5 +1,5 @@
 /* Admin-only managed panel, aligned with House Climate Monitor. */
-const version=new URL(import.meta.url).searchParams.get('v')||'0.3.0';
+const version=new URL(import.meta.url).searchParams.get('v')||'0.4.0';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const day=s=>new Date(s+'T00:00:00Z'), iso=d=>d.toISOString().slice(0,10), add=(d,n)=>new Date(d.getTime()+n*86400000);
 export function period(mode,today,offset=0){
