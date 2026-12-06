@@ -6,7 +6,7 @@ class EngieLoader extends HTMLElement {
  set narrow(v){if(this.active)this.active.narrow=v;}
  connectedCallback(){this.load();}
  async load(){if(this.busy||!this.isConnected)return;this.busy=true;const s=this.shadowRoot.querySelector('#status'),r=this.shadowRoot.querySelector('#retry');
- try{const v=this._panel?.config?.integration_version||'0.3.0';if(!/^\d+\.\d+\.\d+$/.test(v))throw Error('version');if(this.version===v&&this.active)return;
+ try{const v=this._panel?.config?.integration_version||'0.4.0';if(!/^\d+\.\d+\.\d+$/.test(v))throw Error('version');if(this.version===v&&this.active)return;
  s.textContent='Loading ENGIE BE Plus…';r.hidden=true;const tag='engie-be-plus-panel-v'+v.replace(/\./g,'-');
  if(!customElements.get(tag))await import('/engie_be_plus/assets/'+v+'/managed-panel.js?v='+v);
  const el=document.createElement(tag);el.hass=this._hass;this.shadowRoot.querySelector('#mount').replaceChildren(el);this.active=el;this.version=v;s.textContent='';
