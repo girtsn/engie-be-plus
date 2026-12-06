@@ -14,9 +14,10 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers import config_validation as cv
 from .companion import read_meter, latest_rows, history_payload, range_dates, SourceUnavailable, resolve, ZONE
 from .previews import submission_preview, deletion_preview, compare_recordings
+from .submission import prepare as prepare_submission, submit as submit_recording
 
 DOMAIN="engie_be_plus"
-VERSION="0.3.0"
+VERSION="0.4.0"
 PANEL="engie-be-plus"
 ASSET=f"/engie_be_plus/assets/{VERSION}"
 CONFIG_SCHEMA=cv.config_entry_only_config_schema(DOMAIN)
@@ -35,6 +36,8 @@ class Coordinator(DataUpdateCoordinator):
         self.active_stage=None
         self.running=True
         self.refreshing=False
+        self.submission_lock=asyncio.Lock()
+        self.submission_store=Store(hass,1,f"{DOMAIN}.{entry.entry_id}.submissions")
 
     def entries(self):
         return self.hass.config_entries.async_entries("engie_be")
@@ -91,7 +94,7 @@ class Coordinator(DataUpdateCoordinator):
             "stages":self.stages,"active_stage":self.active_stage,
             "last_update_success":self.last_update_success,"automatic_polling":False,
             "today":datetime.now(ZONE).date().isoformat(),
-            "writes_enabled":False}
+            "writes_enabled":True,"submission_experimental":True}
 
 async def async_setup(hass,config):
     root=Path(__file__).parent/"www"
@@ -99,7 +102,7 @@ async def async_setup(hass,config):
         StaticPathConfig(f"{ASSET}/panel-loader.js",str(root/"panel-loader.js"),cache_headers=False),
         StaticPathConfig(f"{ASSET}/managed-panel.js",str(root/"managed-panel.js"),cache_headers=False),
     ])
-    for command in (ws_history,ws_status,ws_latest,ws_preview,ws_compare):
+    for command in (ws_history,ws_status,ws_latest,ws_preview,ws_compare,ws_prepare_submission,ws_submit_recording):
         websocket_api.async_register_command(hass,command)
     return True
 
@@ -244,3 +247,44 @@ async def ws_compare(hass,connection,msg):
         connection.send_error(msg["id"],"invalid_comparison","Invalid date or register values")
     except Exception:
         connection.send_error(msg["id"],"read_failed","Provider verification unavailable")
+
+@websocket_api.websocket_command({
+    "type":"engie_be_plus/prepare_submission",
+    probatio.Required("date"):str,
+    probatio.Required("values"):dict,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_prepare_submission(hass,connection,msg):
+    try:
+        c=get_coordinator(hass)
+        if c.submission_lock.locked():
+            raise SourceUnavailable("Submission in progress")
+        async with c.submission_lock:
+            result=await prepare_submission(c,msg["date"],msg["values"])
+        connection.send_result(msg["id"],result)
+    except Exception:
+        connection.send_error(msg["id"],"prepare_failed","Submission preparation blocked; check date, complete registers, ranges and provider history")
+
+@websocket_api.websocket_command({
+    "type":"engie_be_plus/submit_recording",
+    probatio.Required("date"):str,
+    probatio.Required("values"):dict,
+    probatio.Required("signature"):str,
+    probatio.Required("confirm"):bool,
+    probatio.Required("checked_units"):bool,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_submit_recording(hass,connection,msg):
+    try:
+        if not msg["confirm"] or not msg["checked_units"]:
+            raise ValueError("Explicit confirmation required")
+        c=get_coordinator(hass)
+        if c.submission_lock.locked():
+            raise SourceUnavailable("Submission in progress")
+        async with c.submission_lock:
+            result=await submit_recording(c,msg["date"],msg["values"],msg["signature"],c.submission_store)
+        connection.send_result(msg["id"],result)
+    except Exception:
+        connection.send_error(msg["id"],"submission_unconfirmed","Submission blocked or outcome uncertain; inspect provider history before any further action")
