@@ -38,3 +38,33 @@ def submission_preview(latest,history,today,values):
             "previous":r.index_read,"value":value,"unit":r.unit,"minimum":lower,"maximum":upper})
     return {"operation":"submit","date":today.isoformat(),"registers":registers,"eligible":True,
         "writes_enabled":False,"message":"Validated preview only. Submission is not enabled."}
+
+def compare_recordings(history,target,values,start,end):
+    """Exact manual-date comparison; official, partial and duplicate records are not receipts."""
+    from .companion import history_payload
+    if not values or any(not isinstance(k,str) or not isinstance(v,int) or isinstance(v,bool) or not 0<=v<=10**12 for k,v in values.items()):
+        raise ValueError("Expected whole indexes by stable register key")
+    payload=history_payload(history,start,end)
+    observed={}
+    other=False
+    for item in history.items:
+        if item.read_date!=target:
+            continue
+        if item.origin!="MANUAL":
+            other=True
+            continue
+        for r in item.registers:
+            key=sha256("|".join((item.ean,r.register_number or "",r.register_type or "",r.direction or "")).encode()).hexdigest()[:20]
+            observed.setdefault(key,[]).append(r.index_read)
+    details=[{"key":k,"expected":v,"observed":observed.get(k,[]),
+              "matches":observed.get(k,[])==[v]} for k,v in sorted(values.items())]
+    if history.skipped_entries:
+        status="incomplete"
+    elif not observed and not other:
+        status="missing"
+    elif not other and set(observed)==set(values) and all(d["matches"] for d in details):
+        status="matching"
+    else:
+        status="discrepancy"
+    return {"date":target.isoformat(),"status":status,"registers":details,
+        "official_or_unknown_present":other,"history":payload,"writes_enabled":False}
