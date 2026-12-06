@@ -13,7 +13,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers import config_validation as cv
 from .companion import read_meter, latest_rows, history_payload, range_dates, SourceUnavailable, resolve, ZONE
-from .previews import submission_preview, deletion_preview
+from .previews import submission_preview, deletion_preview, compare_recordings
 
 DOMAIN="engie_be_plus"
 VERSION="0.3.0"
@@ -34,6 +34,7 @@ class Coordinator(DataUpdateCoordinator):
         self.stages=[]
         self.active_stage=None
         self.running=True
+        self.refreshing=False
 
     def entries(self):
         return self.hass.config_entries.async_entries("engie_be")
@@ -98,7 +99,7 @@ async def async_setup(hass,config):
         StaticPathConfig(f"{ASSET}/panel-loader.js",str(root/"panel-loader.js"),cache_headers=False),
         StaticPathConfig(f"{ASSET}/managed-panel.js",str(root/"managed-panel.js"),cache_headers=False),
     ])
-    for command in (ws_history,ws_status,ws_latest,ws_preview):
+    for command in (ws_history,ws_status,ws_latest,ws_preview,ws_compare):
         websocket_api.async_register_command(hass,command)
     return True
 
@@ -158,9 +159,13 @@ async def ws_status(hass,connection,msg):
 async def ws_latest(hass,connection,msg):
     try:
         c=get_coordinator(hass)
-        if c.read_lock.locked():
+        if c.read_lock.locked() or c.refreshing:
             raise SourceUnavailable("Read already running")
-        await c.async_refresh()
+        c.refreshing=True
+        try:
+            await c.async_refresh()
+        finally:
+            c.refreshing=False
         if not c.last_update_success:
             raise SourceUnavailable("Read failed")
         connection.send_result(msg["id"],c.status())
@@ -212,7 +217,30 @@ async def ws_preview(hass,connection,msg):
             latest=await c.read(latest=True)
             payload=submission_preview(latest,history,today,msg["values"])
         connection.send_result(msg["id"],payload)
-    except ValueError as exc:
-        connection.send_error(msg["id"],"invalid_preview",str(exc))
+    except ValueError:
+        connection.send_error(msg["id"],"invalid_preview","Preview blocked: verify current-day history, complete registers, whole values and provider bounds")
     except Exception:
         connection.send_error(msg["id"],"read_failed","Preview unavailable; see Diagnostics")
+
+@websocket_api.websocket_command({
+    "type":"engie_be_plus/compare_recordings",
+    probatio.Required("date"):str,
+    probatio.Required("values"):dict,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_compare(hass,connection,msg):
+    try:
+        from datetime import timedelta
+        today=datetime.now(ZONE).date()
+        target,_=range_dates(msg["date"],msg["date"],today)
+        start=min(target,today-timedelta(days=92))
+        if (today-start).days>1095:
+            raise ValueError("Comparison range too long")
+        c=get_coordinator(hass)
+        result=await c.read(start_date=start,end_date=today)
+        connection.send_result(msg["id"],compare_recordings(result,target,msg["values"],start,today))
+    except ValueError:
+        connection.send_error(msg["id"],"invalid_comparison","Invalid date or register values")
+    except Exception:
+        connection.send_error(msg["id"],"read_failed","Provider verification unavailable")
