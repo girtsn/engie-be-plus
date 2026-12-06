@@ -1,5 +1,6 @@
 """Interactive ENGIE MFA, isolated from the HA event loop."""
 import voluptuous as vol
+import probatio
 from homeassistant import config_entries
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from .process import Worker, WorkerError
@@ -11,10 +12,10 @@ class EngieConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     def __init__(self):
         self.worker = None
-        self.email = None
         self.result = None
 
     async def async_step_user(self, user_input=None):
+        self._async_abort_entries_match({})
         errors = {}
         if user_input is not None:
             if self.worker:
@@ -24,7 +25,6 @@ class EngieConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 response = await self.worker.request("start",email=user_input[CONF_EMAIL],
                     password=user_input[CONF_PASSWORD],method=user_input["method"])
                 if response["ok"]:
-                    self.email = user_input[CONF_EMAIL]
                     return await self.async_step_mfa()
                 errors["base"] = response.get("error","cannot_connect")
             except (WorkerError,OSError):
@@ -32,9 +32,9 @@ class EngieConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if self.worker:
                 await self.worker.close()
                 self.worker = None
-        return self.async_show_form(step_id="user",data_schema=vol.Schema({
-            vol.Required(CONF_EMAIL):str,vol.Required(CONF_PASSWORD):str,
-            vol.Required("method",default="sms"):vol.In(["sms","email"]),
+        return self.async_show_form(step_id="user",data_schema=probatio.Schema({
+            probatio.Required(CONF_EMAIL):str,probatio.Required(probatio.Secret(CONF_PASSWORD)):str,
+            probatio.Required("method",default="sms"):vol.In(["sms","email"]),
         }),errors=errors)
 
     async def async_step_mfa(self,user_input=None):
@@ -44,8 +44,8 @@ class EngieConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             except (WorkerError,OSError,AttributeError):
                 response = {"ok":False,"error":"cannot_connect"}
             if not response["ok"] and response.get("error")=="invalid_mfa":
-                return self.async_show_form(step_id="mfa",data_schema=vol.Schema({
-                    vol.Required("code"):str}),errors={"base":"invalid_mfa"})
+                return self.async_show_form(step_id="mfa",data_schema=probatio.Schema({
+                    probatio.Required(probatio.Secret("code")):str}),errors={"base":"invalid_mfa"})
             if self.worker:
                 await self.worker.close()
                 self.worker = None
@@ -58,7 +58,7 @@ class EngieConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if len(agreements)==1:
                 return self._finish(agreements[0])
             return await self.async_step_agreement()
-        return self.async_show_form(step_id="mfa",data_schema=vol.Schema({vol.Required("code"):str}))
+        return self.async_show_form(step_id="mfa",data_schema=probatio.Schema({probatio.Required(probatio.Secret("code")):str}))
 
     async def async_step_agreement(self,user_input=None):
         agreements = self.result["agreements"]
@@ -69,6 +69,7 @@ class EngieConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             vol.Required("agreement"):vol.In(labels)}))
 
     def _finish(self,ban):
+        self._async_abort_entries_match({})
         data = {"agreement":ban,"access_token":self.result["access_token"],
                 "refresh_token":self.result["refresh_token"]}
         self.result = None
