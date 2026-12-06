@@ -1,0 +1,6 @@
+{
+  "name": "ENGIE BE Plus",
+  "homeassistant": "2026.12.0",
+  "render_readme": true,
+  "hide_default_branch": true
+}

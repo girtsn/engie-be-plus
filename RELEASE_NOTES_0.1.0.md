@@ -1,0 +1,3 @@
+# Experimental 0.1.0
+
+First read-only HACS test build, HA 2026.12+. Separate domain; structured parser and isolated process per login/refresh, 45-second per-command timeout, five-minute abandoned login watchdog. MFA fix hypothesis only; no live validation. Current latest readings and supplier VAT-inclusive €/kWh values where provided. Missing/ambiguous records not filled. No submissions/deletion, no dashboard/history export yet. Disable built-in ENGIE integration before testing; use separate account if possible. No local HASS deployment by maintainer. If login fails, report only sanitized status and duration.
