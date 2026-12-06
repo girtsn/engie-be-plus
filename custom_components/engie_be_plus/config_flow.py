@@ -1,6 +1,7 @@
 """Link to an existing official ENGIE configuration; never ask for credentials."""
 import probatio
 from homeassistant import config_entries
+from homeassistant.helpers import selector
 from .companion import source, SourceUnavailable
 
 DOMAIN="engie_be_plus"
@@ -24,4 +25,6 @@ class EngieConfigFlow(config_entries.ConfigFlow,domain=DOMAIN):
             entry_id,ban=user_input["source"].split(":",1)
             return self.async_create_entry(title="ENGIE BE Plus",data={"source_entry_id":entry_id,"agreement":ban})
         return self.async_show_form(step_id="user",data_schema=probatio.Schema({
-            probatio.Required("source"):probatio.In(choices)}))
+            probatio.Required("source"):selector.SelectSelector(
+                selector.SelectSelectorConfig(options=[{"value":key,"label":label} for key,label in choices.items()],mode=selector.SelectSelectorMode.DROPDOWN)
+            )}))
