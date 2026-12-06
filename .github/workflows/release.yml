@@ -1,0 +1,31 @@
+name: Publish validated ENGIE BE Plus release
+on:
+  workflow_run:
+    workflows: ["Validate ENGIE BE Plus"]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VALIDATED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          current=$(git ls-remote origin refs/heads/main | cut -f1)
+          [[ "$current" == "$VALIDATED_SHA" ]] || exit 0
+          version=$(python -c "import json; print(json.load(open('custom_components/engie_be_plus/manifest.json'))['version'])")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test -s "RELEASE_NOTES_$version.md"
+          if ! gh release view "v$version" >/dev/null 2>&1; then
+            gh release create "v$version" --target "$VALIDATED_SHA" --title "ENGIE BE Plus v$version (experimental)" --notes-file "RELEASE_NOTES_$version.md"
+          fi

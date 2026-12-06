@@ -1,0 +1,17 @@
+{
+  "domain": "engie_be_plus",
+  "name": "ENGIE BE Plus",
+  "codeowners": [
+    "@girtsn"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/girtsn/engie-be-plus",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/girtsn/engie-be-plus/issues",
+  "requirements": [
+    "aioengiebelgium==0.14.0"
+  ],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

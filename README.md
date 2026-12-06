@@ -1,8 +1,12 @@
 # ENGIE BE Plus
 
-Independent enhanced ENGIE Belgium integration for Home Assistant. **Development foundation only; not yet installable in HACS.** Intended domain: `engie_be_plus`, separate from built-in `engie_be`.
+Independent enhanced ENGIE Belgium integration for Home Assistant. **Experimental read-only HACS test build.** Domain: `engie_be_plus`, separate from built-in `engie_be`.
 
-The first milestone is safe, isolated MFA diagnosis and read-only meter history; live write services and production setup are not enabled. See [development handover](docs/agents/engie.md) and [issue #1](https://github.com/girtsn/engie-be-plus/issues/1).
+The first build tests isolated MFA and reads latest meter readings and available current supplier tariffs. No write services, historical dashboard or export yet. Live authentication is not yet verified.
+
+## Installation
+
+HACS → Integrations → Custom repositories → add `https://github.com/girtsn/engie-be-plus` as Integration, download the published 0.1.0 release, restart HA, then Settings → Devices & services → Add integration → ENGIE BE Plus. Disable the official ENGIE Belgium integration before testing. Use a separate ENGIE login if possible; sign-in may invalidate other ENGIE sessions. Enter credentials and MFA locally. Report only sanitized error/status, never credentials. If authentication fails, the isolated worker is killed after its timeout. Remove and add this experimental integration again if reauthentication is required. See [development handover](docs/agents/engie.md) and [issue #1](https://github.com/girtsn/engie-be-plus/issues/1).
 
 ## Standalone authentication diagnostic (not in Home Assistant)
 

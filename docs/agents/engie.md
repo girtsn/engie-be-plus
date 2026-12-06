@@ -23,3 +23,6 @@ Read actual frontend sources before implementing. README review: girtsn/tado-x m
 ## Next steps
 
 Run standalone diagnostic locally, compare parser variants only if necessary, inspect stage/stack output without secrets. Implement actual HA component with separate domain and safe isolated auth process, config flow, refresh lifecycle, tariff/read-only meter APIs, tests. Later verified write services and UI. Ikmenesa #47 retains manual fallback until safe service discovery, exact date guard and verification are tested. Do not claim release or production support until HACS validation and actual tag publication.
+
+## Experimental 0.1.0 candidate
+Separate HA domain, config flow, isolated worker via async pipes; timeout/lease, masked agreement selection, hourly refresh, latest meter and supplier €/kWh sensors. No write methods. No dashboard or historical export in this build. User requested installable test release before live validation; release notes mark experimental. Live authentication/refresh, actual sensor data and root cause remain unverified. HA worker uses structured parser only in child process. Do not infer publication from merge.
