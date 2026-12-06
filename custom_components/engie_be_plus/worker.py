@@ -1,6 +1,6 @@
 """Private, read-only subprocess. JSON lines over local pipes, never arguments."""
 import asyncio
-from dataclasses import asdict
+from importlib.metadata import version
 from datetime import datetime
 import hashlib
 import json
@@ -13,6 +13,9 @@ from aioengiebelgium import _auth
 from html_forms import harvest, state_from_body
 
 logging.disable(logging.CRITICAL)
+# Private auth parser hooks are only verified against this version.
+if version('aioengiebelgium') != '0.14.0':
+    raise SystemExit(2)
 _auth._harvest_hidden_inputs = harvest
 _auth._state_from_body = state_from_body
 
@@ -75,6 +78,7 @@ async def main():
     flow = None
     try:
         while line := await asyncio.to_thread(sys.stdin.readline):
+            action = None
             try:
                 req = json.loads(line)
                 action = req["action"]
