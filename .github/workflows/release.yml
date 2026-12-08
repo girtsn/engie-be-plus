@@ -1,31 +1,48 @@
 name: Publish validated ENGIE BE Plus release
 on:
   workflow_run:
-    workflows: ["Validate ENGIE BE Plus"]
+    workflows: ['Validate ENGIE BE Plus']
     types: [completed]
     branches: [main]
 permissions:
-  contents: write
+  contents: read
+concurrency:
+  group: validated-integration-publication
+  cancel-in-progress: false
 jobs:
   publish:
-    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository }}
+    if: >-
+      ${{ github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_branch == 'main' &&
+          github.event.workflow_run.head_repository.full_name == github.repository }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out exact validated source
+        uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
-      - env:
+      - name: Verify release safeguard regressions
+        run: python3 -m unittest discover -s .github -p test_release_guard.py -v
+      - name: Qualify exact current source and immutable version
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VALIDATED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: python3 .github/release_guard.py
+      - name: Publish new qualified GitHub Release
+        if: steps.guard.outputs.publish == 'true'
+        env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          VALIDATED_SHA: ${{ github.event.workflow_run.head_sha }}
+          RELEASE_TAG: ${{ steps.guard.outputs.tag }}
+          VALIDATED_SHA: ${{ steps.guard.outputs.sha }}
+          RELEASE_NOTES: ${{ steps.guard.outputs.notes }}
         run: |
           set -euo pipefail
-          current=$(git ls-remote origin refs/heads/main | cut -f1)
-          [[ "$current" == "$VALIDATED_SHA" ]] || exit 0
-          version=$(python -c "import json; print(json.load(open('custom_components/engie_be_plus/manifest.json'))['version'])")
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          test -s "RELEASE_NOTES_$version.md"
-          if ! gh release view "v$version" >/dev/null 2>&1; then
-            gh release create "v$version" --target "$VALIDATED_SHA" --title "ENGIE BE Plus v$version (experimental)" --notes-file "RELEASE_NOTES_$version.md"
-          fi
+          gh release create "$RELEASE_TAG" --target "$VALIDATED_SHA" --title "engie_be_plus $RELEASE_TAG" --notes-file "$RELEASE_NOTES"
+          gh release view "$RELEASE_TAG" --json url,tagName,isDraft,isPrerelease
