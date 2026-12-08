@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "domain": "engie_be_plus",
+  "default_branch": "main",
+  "trigger": "workflow_run",
+  "validation_workflow": ".github/workflows/validate.yml",
+  "notes": "RELEASE_NOTES_{version}.md"
+}
